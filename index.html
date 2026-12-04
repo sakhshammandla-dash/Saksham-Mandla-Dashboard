@@ -125,6 +125,8 @@ function hasBlk(){return true}
 const CU={LS:'Life Skills',KSP:'KSP',EE:'EE'};
 const cuN=c=>String(c||'').split('+').map(x=>CU[x]||x).join(' + ');
 function stype(n){return /kanya shiksha parisar|^ksp\b/i.test(n)?'KSP':/^emrs|eklavya/i.test(n)?'EMRS':/sandipani/i.test(n)?'Sandipani':'Middle & EPES'}
+function isEs(n){const t=stype(n);return t=='EMRS'||t=='Sandipani'}
+function isEE(n){return stype(n)!='Middle & EPES'}/* EE = KSP + EMRS + Sandipani (class 11-12) */
 function typeMix(l){const m={KSP:0,EMRS:0,Sandipani:0,'Middle & EPES':0},seen=new Set();l.forEach(x=>{if(!seen.has(x.c)){seen.add(x.c);m[stype(x.n)]++}});return{n:seen.size,m}}
 /* Life Skills = sirf EMRS / Sandipani / Middle schools. KSP schools ka curriculum alag hai, isliye LS list me nahi aate */
 /* KSP Year 3 (class 8-10): KSP_EE_Data me Class column ho to class-wise (8, 9, 10 alag) dikhta hai, warna purana combined 8-10 */
@@ -136,8 +138,11 @@ function lsMaster(){if(_LSMM===MODEL&&_LSM)return _LSM;
   const hasLS=Object.values(s.s||{}).some(a=>a&&a.length);
   return !(kc.has(String(s.c).trim())&&!hasLS)});
  _LSMM=MODEL;return _LSM}
-function yl(m,y,c){if(m=='LS'){const k=c||(5+y);const l=lsMaster().map(s=>({b:s.b,c:s.c,n:s.n,k:s.k||'Unmapped',s:s.s[k]||[]}));return k>8?l.filter(x=>x.s.length):l}
- const kc=m=='KSP'&&y==3&&c&&kspCls();const l=MODEL.ke.filter(r=>r.m==m&&r.y==y).map(r=>({b:r.bk||'Other',bk:r.bk||'',c:r.c,n:r.n,k:r.k||'',s:kc?((r.sc&&r.sc[c])||[]):r.s}));return l}
+function yl(m,y,c){if(m=='LS'){const k=c||(5+y);const l=lsMaster().map(s=>({b:s.b,c:s.c,n:s.n,k:s.k||'Unmapped',s:s.s[k]||[]}));return k>8?l.filter(x=>x.s.length||isEs(x.n)):l}
+ const kc=m=='KSP'&&y==3&&c&&kspCls();const l=MODEL.ke.filter(r=>r.m==m&&r.y==y).map(r=>({b:r.bk||'Other',bk:r.bk||'',c:r.c,n:r.n,k:r.k||'',s:kc?((r.sc&&r.sc[c])||[]):r.s}));
+ const have=new Set(l.map(x=>String(x.c).trim())),kcs=new Set(MODEL.ke.filter(r=>r.m=='KSP').map(r=>String(r.c).trim()));
+ const add=(MODEL.master||[]).filter(s=>{const cd=String(s.c).trim();return !have.has(cd)&&(m=='KSP'?stype(s.n)=='KSP':(isEE(s.n)||kcs.has(cd)))}).map(s=>({b:s.b||'Other',bk:s.b||'',c:s.c,n:s.n,k:s.k||'',s:[]}));
+ return l.concat(add)}
 const rlab=rs=>rs.map(q=>q[0]+'-'+q[1]).join(', ');
 let WKMODE='week';try{WKMODE=localStorage.getItem('saksham_wk')||'week'}catch(e){}
 const CAL=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -150,7 +155,7 @@ function ymo(m,y,mos){const a=tgts(m,y),sel=a.filter(x=>mos.includes(x.mo)),u=wk
  return{cl:u[0].cl,lo:Math.min(...u.map(x=>x.lo)),hi:Math.max(...u.map(x=>x.hi)),rs:u.map(x=>[x.lo,x.hi]),mo:u.map(x=>x.mo).join('+')}}
 function viewOne(mos,m,cls){
  if(cls!='all'){const y=yOfCls(m,cls),t=ymo(m,y,mos);t.rl=rlab(t.rs);return{L:yl(m,y,(m=='LS'||m=='KSP')?+cls:0),t}}
- const ys=[...new Set(MODEL.target.filter(x=>x.m==m).map(x=>x.y))],parts=ys.flatMap(y=>{const t=ymo(m,y,mos);return(m=='KSP'&&y==3&&kspCls())?[8,9,10].map(c=>({y,c,t,l:yl(m,y,c)})):[{y,t,l:yl(m,y)}]}),mp={};
+ const ys=[...new Set(MODEL.target.filter(x=>x.m==m).map(x=>x.y))],parts=ys.flatMap(y=>{const t=ymo(m,y,mos);return(y==3&&(m=='LS'||(m=='KSP'&&kspCls())))?[8,9,10].map(c=>({y,c,t,l:yl(m,y,c)})):[{y,t,l:yl(m,y)}]}),mp={};
  parts.forEach(p=>p.l.forEach(x=>{const u=mp[x.c]=mp[x.c]||{b:x.b,bk:x.bk,c:x.c,n:x.n,k:x.k,d:0,rc:0,T:0,W:0};u.d+=Math.min(x.s.length,p.t.hi);u.rc+=x.s.filter(v=>p.t.rs.some(q=>v>=q[0]&&v<=q[1])).length;u.T+=p.t.hi;u.W+=p.t.rs.reduce((a,q)=>a+q[1]-q[0]+1,0)}));
  const L=Object.values(mp).map(u=>({b:u.b,bk:u.bk,c:u.c,n:u.n,k:u.k,s:new Array(u.d).fill(0),rc:u.rc,Wt:u.W,Tt:u.T}));
  const mx=Math.max(...L.map(x=>x.Tt),0),mm=[...new Set(parts.flatMap(p=>p.t.mo.split('+')))];
@@ -229,7 +234,7 @@ function classMatKSP(){const el=$('cm'),kc=kspCls(),cs=kc?[6,7,8,9,10]:[6,7,8];
 function classMat(){const el=$('cm');if(S.tab=='EE'){classMatEE();return}if(S.tab=='KSP'){classMatKSP();return}if(S.tab!='LS'){el.innerHTML='';return}
  const ml=lsMaster().filter(m=>(!S.blk||m.b==S.blk)&&(!S.sk||m.k==S.sk));
  el.innerHTML=`<h3>Class-wise status (Class 6 to 10) - ${S.sk||S.blk||'Whole district'} (target till ${S.mo}) - click a row</h3><table><thead><tr><th class="l">Class</th><th>Target</th><th>Total</th><th>Reporting</th><th>Not reporting</th><th>Rep %</th><th>Ach %</th><th>Target met</th></tr></thead><tbody>`+[6,7,8,9,10].map(c=>{const y=Math.min(c-5,3);
- const t=ymo('LS',y,S.mos),l=ml.map(m=>({s:m.s[c]||[]})).filter(x=>c<9||x.s.length),a=stat(l,t.hi,t.lo,t.hi,t.rs);
+ const t=ymo('LS',y,S.mos),l=ml.map(m=>({s:m.s[c]||[],n:m.n})).filter(x=>c<9||x.s.length||isEs(x.n)),a=stat(l,t.hi,t.lo,t.hi,t.rs);
  return `<tr class="cl ${S.cls==c?'sel':''}" onclick="S.cls='${c}';S.flt='all';render()"><td class="l">Class ${c}${c>8?' (EMRS/Sandipani only)':''}</td><td>${t.hi}</td><td>${a.T}</td><td>${a.R}</td><td><b style="color:${a.N?'#d64545':'inherit'}">${a.N}</b></td><td>${pc(a.rep)}</td><td><span class="pill ${col(a.ach)}">${pc(a.ach)}</span></td><td>${a.met}</td></tr>`}).join('')+'</tbody></table>'}
 
 /* ONLINE UPDATE: Website par rakhne par ise khali hi chhodein (apne aap data.json uthayega). Sirf purani download ki hui file ke liye yahan data.json ka poora link daalein. */
@@ -532,9 +537,9 @@ function sessInfo(x){const sm=sessMap(),mods=S.tab=='ALL'?String(x.cu||'').split
   else if(m=='KSP')list=kspCls()?(S.cls=='all'?[6,7,8,9,10]:(okCls('KSP',S.cls)?(+S.cls>=8?[8,9,10]:[+S.cls]):[])):(S.cls=='all'?[1,2,3]:(okCls('KSP',S.cls)?[yOfCls('KSP',S.cls)]:[]));
   else list=S.cls=='all'?[1,2]:(okCls('EE',S.cls)?[yOfCls('EE',S.cls)]:[]);
   list.forEach(k=>{let set,total,label,y;
-   if(m=='LS'){set=(sm.ls[x.c]||{})[k]||[];if(k>8&&!set.length)return;total=totSess('LS',Math.min(k-5,3));label='C'+k;y=Math.min(k-5,3)}
-   else if(m=='KSP'&&kspCls()){y=k<=7?k-5:3;if(k>=8){const sc=sm.kc['KSP|3|'+x.c];if(!sc&&!sm.ke['KSP|3|'+x.c])return;set=(sc&&sc[k])||[]}else{set=sm.ke['KSP|'+y+'|'+x.c];if(!set)return}total=totSess('KSP',y);label='C'+k}
-   else{set=sm.ke[m+'|'+k+'|'+x.c];if(!set)return;total=totSess(m,k);label=m=='KSP'?['C6','C7','C8-10'][k-1]:['C11','C12'][k-1];y=k}
+   if(m=='LS'){set=(sm.ls[x.c]||{})[k]||[];if(k>8&&!set.length&&!isEs(x.n))return;total=totSess('LS',Math.min(k-5,3));label='C'+k;y=Math.min(k-5,3)}
+   else if(m=='KSP'&&kspCls()){y=k<=7?k-5:3;if(k>=8){const sc=sm.kc['KSP|3|'+x.c];if(!sc&&!sm.ke['KSP|3|'+x.c]&&stype(x.n)!='KSP')return;set=(sc&&sc[k])||[]}else{set=sm.ke['KSP|'+y+'|'+x.c];if(!set){if(stype(x.n)=='KSP')set=[];else return}}total=totSess('KSP',y);label='C'+k}
+   else{set=sm.ke[m+'|'+k+'|'+x.c];if(!set){if((m=='EE'&&isEE(x.n))||(m=='KSP'&&stype(x.n)=='KSP'))set=[];else return}total=totSess(m,k);label=m=='KSP'?['C6','C7','C8-10'][k-1]:['C11','C12'][k-1];y=k}
    let due=0;try{due=ymo(m,y,S.mos).hi}catch(e){}
    out.push({m,label:(S.tab=='ALL'?m+' ':'')+label,set:[...new Set(set)].filter(n=>n>=1),total,due})})});
  return out}
