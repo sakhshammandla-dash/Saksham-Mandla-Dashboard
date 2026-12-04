@@ -126,7 +126,8 @@ const CU={LS:'Life Skills',KSP:'KSP',EE:'EE'};
 const cuN=c=>String(c||'').split('+').map(x=>CU[x]||x).join(' + ');
 function stype(n){return /kanya shiksha parisar|^ksp\b/i.test(n)?'KSP':/^emrs|eklavya/i.test(n)?'EMRS':/sandipani/i.test(n)?'Sandipani':'Middle & EPES'}
 function isEs(n){const t=stype(n);return t=='EMRS'||t=='Sandipani'}
-function noEE(c){return((MODEL.meta&&MODEL.meta.noEE)||[]).map(x=>String(x).trim()).includes(String(c).trim())}/* meta.noEE = in schools me EE session nahi chalte, EE list se bahar */
+const EMB_NOEE=((MODEL.meta&&MODEL.meta.noEE)||[]).map(x=>String(x).trim());/* file me embedded list: browser/online ke purane data se kabhi nahi hatti */
+function noEE(c){const L=[...EMB_NOEE,...((MODEL.meta&&MODEL.meta.noEE)||[]).map(x=>String(x).trim())];return L.includes(String(c).trim())}/* meta.noEE = in schools me EE session nahi chalte, EE list se bahar */
 function isEE(n){return stype(n)!='Middle & EPES'}/* EE = KSP + EMRS + Sandipani (class 11-12) */
 function typeMix(l){const m={KSP:0,EMRS:0,Sandipani:0,'Middle & EPES':0},seen=new Set();l.forEach(x=>{if(!seen.has(x.c)){seen.add(x.c);m[stype(x.n)]++}});return{n:seen.size,m}}
 /* Life Skills = sirf EMRS / Sandipani / Middle schools. KSP schools ka curriculum alag hai, isliye LS list me nahi aate */
@@ -655,7 +656,7 @@ $('up').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)ret
  KD.forEach(r=>{const k=km[r.Module+r.Year+String(r.SchoolCode).trim()];if(!k)return;const sn=+r.SessionNo;if(!k.s.includes(sn))k.s.push(sn);const cl=r.Class==null?0:parseInt(String(r.Class).trim(),10);if(cl>0){k.sc=k.sc||{};const a=k.sc[cl]=k.sc[cl]||[];if(!a.includes(sn))a.push(sn)}});
  const MN=T.map(t=>({m:t.Module,y:+t.Year,cl:t.Class,mo:t.Month,lo:+t.From,hi:+t.To}));
  const ke=Object.values(km);ke.forEach(k=>{k.s.sort((a,b)=>a-b);if(k.sc)Object.values(k.sc).forEach(a=>a.sort((x,y)=>x-y))});
- Object.assign(S,dflt());const dm=MT.find(r=>r.Key=='District');MODEL={...MODEL,meta:{...(MODEL.meta||{}),sample:false,district:(dm&&dm.Value?String(dm.Value).trim():(MODEL.meta&&!MODEL.meta.sample?MODEL.meta.district:'District'))},master:Object.values(mp),target:MN,ke:ke};refreshBL();CUR_STAMP=Date.now();
+ Object.assign(S,dflt());const dm=MT.find(r=>r.Key=='District');MODEL={...MODEL,meta:{...(MODEL.meta||{}),noEE:(()=>{const nm=MT.find(r=>r.Key=='NoEE');return nm?String(nm.Value==null?'':nm.Value).split(/[\s,;]+/).filter(Boolean):((MODEL.meta&&MODEL.meta.noEE)||[])})(),sample:false,district:(dm&&dm.Value?String(dm.Value).trim():(MODEL.meta&&!MODEL.meta.sample?MODEL.meta.district:'District'))},master:Object.values(mp),target:MN,ke:ke};refreshBL();CUR_STAMP=Date.now();
  const now=new Date(),fmt=now.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})+', '+now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}),mt=MT.find(r=>r.Key=='Data updated on');
  DSTAT='Data updated on: '+fmt+' | File: '+f.name+' | '+ms.length+' schools, '+D.length+' data rows'+(dups.length?' ('+dups.length+' duplicate ignored)':'')+(mt?' | Data date in file: '+mt.Value:'');
  const saved=await saveData({stamp:CUR_STAMP,MODEL:MODEL,DSTAT:DSTAT});render();toast('Data updated on '+fmt+' - '+ms.length+' schools and '+D.length+' data rows loaded from '+f.name+(saved?' | Is browser me data save ho gaya (dobara kholne par wahi dikhega). Sabko naya data dene ke liye \"Export data.json (online)\" dabakar online upload karein.':' | WARNING: browser me save nahi ho paya - "Save updated file" dabakar file save karein.'))
