@@ -118,7 +118,7 @@ function lastTgtMo(){return MO.filter(m=>(MODEL.target||[]).some(x=>x.mo==m)).po
 function moEnd(nm){const ci=CAL.indexOf(nm);return new Date(ci>=6?2026:2027,ci+1,0)}
 function curMonth(){const d=new Date(),y=d.getFullYear(),m=d.getMonth();if(y<2026||(y==2026&&m<6))return'Jul';if(y==2026)return MO[m-6];if(y==2027&&m<=3)return MO[6+m];return MO[MO.length-1]}
 function tillMos(){return MO.slice(0,MO.indexOf(curMonth())+1)}
-function dflt(){return{tab:'ALL',y:1,mo:curMonth(),mos:tillMos(),cls:'all',sk:[],blk:[],cu:[],flt:'all',q:'',sort:null}}
+function dflt(){return{tab:'ALL',y:1,mo:curMonth(),mos:tillMos(),cls:'all',sk:[],blk:[],cu:[],ty:[],flt:'all',q:'',sort:null}}
 let S=dflt();
 const $=id=>document.getElementById(id),pc=x=>x.toFixed(1)+'%';
 const RED_CUT=75;
@@ -140,6 +140,8 @@ function isEs(n){const t=stype(n);return t=='EMRS'||t=='Sandipani'}
 const EMB_NOEE=((MODEL.meta&&MODEL.meta.noEE)||[]).map(x=>String(x).trim());/* file me embedded list: browser/online ke purane data se kabhi nahi hatti */
 function noEE(c){const L=[...EMB_NOEE,...((MODEL.meta&&MODEL.meta.noEE)||[]).map(x=>String(x).trim())];return L.includes(String(c).trim())}/* meta.noEE = in schools me EE session nahi chalte, EE list se bahar */
 function isEE(n){return stype(n)!='Middle & EPES'}/* EE = KSP + EMRS + Sandipani (class 11-12) */
+const TYF=[['KSP','MSAKSP'],['Sandipani','Sandipani'],['EMRS','EMRS'],['Middle & EPES','EPES']];
+const okTy=x=>!S.ty.length||S.ty.includes(stype(x.n));
 function typeMix(l){const m={KSP:0,EMRS:0,Sandipani:0,'Middle & EPES':0},seen=new Set();l.forEach(x=>{if(!seen.has(x.c)){seen.add(x.c);m[stype(x.n)]++}});return{n:seen.size,m}}
 /* Life Skills = sirf EMRS / Sandipani / Middle schools. KSP schools ka curriculum alag hai, isliye LS list me nahi aate */
 /* KSP Year 3 (class 8-10): KSP_EE_Data me Class column ho to class-wise (8, 9, 10 alag) dikhta hai, warna purana combined 8-10 */
@@ -198,7 +200,7 @@ function groups(){const L=schools(),t=cur();
  return L.map(x=>({k:x.n,list:[x]}))}
 function printInfo(){const t=cur(),fn={all:'All schools',nr:'Not reporting only',below:'Below target',met:'Target met'};
  $('ps').textContent=['Printed: '+new Date().toLocaleString(),{ALL:'All curricula',LS:'Life Skills',KSP:'KSP',EE:'EE'}[S.tab]+' - '+clsLabel()+' | '+t.cl,hasBlk()?scopeTxt():'',
- 'Months: '+t.mo+' (target up to '+t.hi+')','List filter: '+fn[S.flt]+(S.q?' | Search: '+S.q:'')].filter(Boolean).join('  |  ')}
+ 'Months: '+t.mo+' (target up to '+t.hi+')','List filter: '+fn[S.flt]+(S.ty.length?' | School type: '+TYF.filter(x=>S.ty.includes(x[0])).map(x=>x[1]).join(', '):'')+(S.q?' | Search: '+S.q:'')].filter(Boolean).join('  |  ')}
 function render0(){
  S.mo=MO.filter(m=>S.mos.includes(m)).pop()||'Nov';S.ys=(S.cls=='all'||S.tab=='ALL')?[]:uniq(clsArr(S.cls).filter(c=>okCls1(S.tab,c)).map(c=>yOfCls(S.tab,c)));
  const V=viewFor(S.mos),t=V.t,L=V.L,Lb=lbf(L);$('sub').textContent=`Target: ${t.cl} | ${S.tab=='ALL'?'Selected months: '+t.mo+' (target till '+S.mo+')':'Sessions 1-'+t.hi+' by end of '+S.mo+' (selected: '+t.mo+', range '+t.rl+')'} | ${clsLabel()} | ${hasBlk()?areaTxt():'All'}: ${Lb.length} schools`;
@@ -223,8 +225,9 @@ function render0(){
  detail(L,t);top5(Lb,t);ovw(V,t);insights(Lb,t);printInfo();$('dstat').textContent=DSTAT}
 function pick(k){S.blk=(S.blk.length==1&&S.blk[0]==k)?[]:[k];S.sk=[];S.flt='all';render();if(S.blk.length)$('det').scrollIntoView({behavior:'smooth'})}
 function pickSk(k,b){const same=S.sk.length==1&&S.sk[0]==k;S.sk=same?[]:[k];if(!same&&b)S.blk=[b];S.flt='all';render()}
-function detail(L,t){
- const W=t.rs?t.rs.reduce((a,q)=>a+q[1]-q[0]+1,0):0,T=t.hi,sub=lbf(L);
+function detail(L,t){detailList(L,t);tyRender()}
+function detailList(L,t){
+ const W=t.rs?t.rs.reduce((a,q)=>a+q[1]-q[0]+1,0):0,T=t.hi,sub=lbf(L).filter(okTy);
  const st=sub.map(x=>({...x,d:x.s.length,Tx:x.Tt||T,Wx:x.Wt!==undefined?x.Wt:W,r:x.rc!==undefined?x.rc:x.s.filter(v=>t.rs.some(q=>v>=q[0]&&v<=q[1])).length}));
  const clr=x=>x.d==0?'R':x.d>=x.Tx?'G':(x.d/x.Tx*100>=RED_CUT?'A':'R');const cR=st.filter(x=>clr(x)=='R').length,cA=st.filter(x=>clr(x)=='A').length,cG=st.filter(x=>clr(x)=='G').length,cBelow=st.filter(x=>x.d>0&&x.d<x.Tx).length;
  let f=st.filter(x=>S.flt=='nr'?x.d==0:S.flt=='below'?x.d>0&&x.d<x.Tx:S.flt=='met'?x.d>=x.Tx:(S.flt=='R'||S.flt=='A'||S.flt=='G')?clr(x)==S.flt:true);
@@ -234,6 +237,7 @@ function detail(L,t){
  $('det').innerHTML=`<h3>${hasBlk()?areaTxt():'Whole district'} - ${clsLabel()} | school list (target till ${S.mo}: ${T}${clsArr(S.cls).length!=1?' sessions per class combined':' sessions'})${wkNote()?` <small style="font-weight:400;color:#2b6cb0">- ${wkNote()}</small>`:''}</h3>${nb}
  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${[['all','All ('+st.length+')'],['nr','Not reporting ('+nr.length+')'],['below','Below target ('+cBelow+')'],['met','Target met ('+cG+')'],['R','<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+cc.R+';margin-right:5px;vertical-align:baseline"></span>Red &lt;'+RED_CUT+'% ('+cR+')'],['A','<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+cc.A+';margin-right:5px;vertical-align:baseline"></span>Yellow '+RED_CUT+'-99% ('+cA+')'],['G','<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+cc.G+';margin-right:5px;vertical-align:baseline"></span>Green met ('+cG+')']].map(([k,n])=>`<button class="${S.flt==k?'on':''}" style="${S.flt==k?'background:#2f6fdb;color:#fff':''}" onclick="S.flt='${k}';render()">${n}</button>`).join('')}
  <select onchange="setTab(this.value)" title="Curriculum">${[['ALL','All curricula'],['LS','Life Skills'],['KSP','KSP Gender Life Skills'],['EE','Employability Education']].map(([k,n])=>`<option value="${k}" ${S.tab==k?'selected':''}>Curriculum: ${n}</option>`).join('')}</select>
+ <span class="mswrap">School type: <span class="ms" id="ty"></span></span>
  <input type="search" placeholder="Search school" value="${S.q}" oninput="S.q=this.value;var _p=this.selectionStart;clearTimeout(window._t);window._t=setTimeout(()=>{render();var _i=$('det').querySelector('input');_i.focus();try{_i.setSelectionRange(_p,_p)}catch(e){}},300)"><button class="btn" style="background:#1f3a5f;color:#fff;border-color:#1f3a5f" onclick="downloadPdf(true,true)" title="Is list ka print preview khulega (Print dabane par hi print hoga)">&#128424; Print current view</button></div>
  <div style="max-height:460px;overflow:auto"><table><thead><tr><th>#</th>${S.tab=='ALL'?'<th class="l">Curriculum</th>':''}${hasBlk()&&S.blk.length!=1?'<th class="l">Block</th>':''}<th class="l">School</th><th class="l">Type</th>${hasBlk()?'<th class="l">Sankul</th>':''}<th>Code</th><th>Done</th><th>Target</th><th>%</th><th class="l">Session scale</th><th>Range ${t.rl}</th><th class="l">Status</th></tr></thead><tbody>`+
  f.map((x,i)=>{const p=x.d/x.Tx*100,c=x.d==0?'R':x.d>=x.Tx?'G':p>=RED_CUT?'A':'R';return `<tr><td>${i+1}</td>${S.tab=='ALL'?`<td class="l">${cuN(x.cu)}</td>`:''}${hasBlk()&&S.blk.length!=1?`<td class="l">${x.b}</td>`:''}<td class="l">${x.n}</td><td class="l">${stype(x.n)}</td>${hasBlk()?`<td class="l">${x.k}</td>`:''}<td>${x.c}</td><td>${x.d}${sessExtra(x)}</td><td>${x.Tx}</td><td><div style="display:inline-block;width:60px;height:8px;background:#eef2f8;border-radius:4px;vertical-align:middle"><div style="width:${Math.min(p,100)}%;height:100%;border-radius:4px;background:${cc[c]}"></div></div> ${Math.min(p,100).toFixed(0)}%</td><td class="l">${sessStrip(x)}</td><td>${x.r}/${x.Wx}</td><td class="l"><span class="pill ${c}">${x.d==0?'Not reporting':x.d>=x.Tx?'Target met':'Short by '+(x.Tx-x.d)}</span></td></tr>`}).join('')+`</tbody></table></div><div class="note">Showing ${f.length} school(s). <span class="sslegend"><span class="sb d"></span>session reported <span class="sb m"></span>due but NOT reported <span class="sb x"></span>extra session beyond class total (+N = sessions above target) <span class="sb u"></span>not yet due (${sessTotLegend()}).</span>  Red = not reporting or below ${RED_CUT}% of target &middot; Yellow = ${RED_CUT}-99% &middot; Green = target met.</div>`}
@@ -378,7 +382,7 @@ function downloadPdf(full,listOnly){try{const LO=!!listOnly;
  // school list
  if(full!==false){
   let f=st.filter(x=>S.flt=='nr'?x.d==0:S.flt=='below'?x.d>0&&x.d<x.Tx:S.flt=='met'?x.d>=x.Tx:(S.flt=='R'||S.flt=='A'||S.flt=='G')?schoolClr(x)==S.flt:true);
-  if(S.q)f=f.filter(x=>(x.n+x.c).toLowerCase().includes(S.q.toLowerCase()));
+  f=f.filter(okTy);if(S.q)f=f.filter(x=>(x.n+x.c).toLowerCase().includes(S.q.toLowerCase()));
   f.sort((a,b)=>a.d-b.d||String(a.n).localeCompare(String(b.n)));
   const cols=[{h:'#',w:24}];if(S.tab=='ALL')cols.push({h:'Curriculum',w:58,align:'l'});if(S.blk.length!=1&&S.sk.length!=1)cols.push({h:'Block',w:54,align:'l'});
   cols.push({h:'School',w:0,align:'l'});cols.push({h:'Sankul',w:90,align:'l'});cols.push({h:'UDISE code',w:60},{h:'Done',w:34},{h:'Target',w:34},{h:'%',w:30},{h:'Session scale (number = session no.)',w:296,align:'l'},{h:'Status',w:56});
@@ -637,7 +641,8 @@ function msBox(id,items,chosen,allText,quick){const el=$(id),old=el.querySelecto
  const txt=!names.length?allText:names.length<=2?names.join(', '):names.length+' selected';
  el.innerHTML=`<button type="button" data-ms="${id}">${txt} ▾</button><div class="msp ${MSOPEN==id?'open':''}"><div class="msq">${quick.map(q=>`<button type="button" data-q="${id}:${q[0]}">${q[1]}</button>`).join('')}</div>${items.map((it,i)=>`<label><input type="checkbox" data-c="${id}" data-i="${i}" ${chosen.includes(it[0])?'checked':''}><span>${it[1]}</span></label>`).join('')}</div>`;
  el.querySelector('.msp').scrollTop=top}
-function msChosen(id){return id=='cuf'?(S.tab=='ALL'?S.cu:[S.tab]):id=='cls'?clsArr(S.cls):id=='blk'?S.blk:id=='sk'?S.sk:S.mos}
+function tyRender(){msBox('ty',TYF,S.ty,'All types',[['all','All (clear)']])}
+function msChosen(id){return id=='ty'?S.ty:id=='cuf'?(S.tab=='ALL'?S.cu:[S.tab]):id=='cls'?clsArr(S.cls):id=='blk'?S.blk:id=='sk'?S.sk:S.mos}
 function msRender(L){const all=[['all','All (clear)']];
  msBox('cuf',Object.entries(CUF).filter(([k])=>k=='LS'||(MODEL.ke||[]).some(r=>r.m==k)),msChosen('cuf'),'All curricula',all);
  msBox('cls',[6,7,8,9,10,11,12].map(c=>[c,'Class '+c,String(c)]),msChosen('cls'),'All classes',all);
@@ -656,6 +661,7 @@ function msApply(id,v){
    if(S.cu.length&&!v.every(c=>S.cu.some(m=>okCls1(m,c))))S.cu=[]}keepSk()}
  else if(id=='blk'){S.blk=v;if(v.length){const L=schools();S.sk=S.sk.filter(k=>L.some(x=>x.k==k&&v.includes(x.b)))}}
  else if(id=='sk')S.sk=v;
+ else if(id=='ty')S.ty=v;
  else if(v.length)S.mos=MO.filter(m=>v.includes(m));
  S.flt='all';render()}
 document.addEventListener('click',e=>{const t=e.target,b=t.closest&&t.closest('[data-ms]'),q=t.closest&&t.closest('[data-q]');
